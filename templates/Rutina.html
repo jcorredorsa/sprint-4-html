@@ -1,0 +1,151 @@
+{% extends "base.html" %} 
+{% block title %}Rutinas{% endblock %}
+{% block menu_rutinas_active %}active{% endblock %}
+
+{% block content %}
+
+{# 1. Determinar tipo desde la URL, por defecto Gimnasio #}
+{% set tipo = request.args.get('tipo', 'Gimnasio') %}
+
+<h1>Rutinas para {{ deporte }} - Nivel {{ nivel }}</h1>
+
+<p><strong>Complicación registrada:</strong> {{ complicacion if complicacion else "Ninguna" }}</p>
+
+<!-- 2. Botones para cambiar tipo de sesión -->
+<form method="get" style="margin-bottom:20px;">
+    <button name="tipo" value="Gimnasio">Ver rutina de gimnasio</button>
+
+    {% if deporte == "Natacion" %}
+        <button name="tipo" value="Piscina">Ver rutina de piscina</button>
+    {% else %}
+        <button name="tipo" value="Aire">Ver rutina de aire libre</button>
+    {% endif %}
+</form>
+
+{# 3. Filtrar rutinas según el tipo seleccionado #}
+{% set filtradas = [] %}
+
+{% for r in rutinas %}
+    {% set t = r.tipo_sesion.lower() %}
+
+    {% if tipo == "Gimnasio" and "gimnasio" in t %}
+        {% set _ = filtradas.append(r) %}
+    {% elif tipo == "Piscina" and "piscina" in t %}
+        {% set _ = filtradas.append(r) %}
+    {% elif tipo == "Aire" and "gimnasio" not in t and "piscina" not in t %}
+        {% set _ = filtradas.append(r) %}
+    {% endif %}
+{% endfor %}
+
+<h2>
+    {% if tipo == "Gimnasio" %}
+        Rutinas de Gimnasio
+    {% elif tipo == "Piscina" %}
+        Rutinas de Piscina
+    {% else %}
+        Rutinas de Aire libre / Campo
+    {% endif %}
+</h2>
+
+{% if filtradas|length == 0 %}
+    <p>No hay rutinas de {{ tipo }} para este deporte/nivel.</p>
+{% else %}
+
+    {% for r in filtradas %}
+        {% set idx = loop.index0 %}
+
+        <!-- FORMULARIO PARA GUARDAR ESTA RUTINA -->
+        <form method="post">
+
+            <!-- Campos ocultos -->
+            <input type="hidden" name="deporte" value="{{ deporte }}">
+            <input type="hidden" name="tipo_sesion" value="{{ r.tipo_sesion }}">
+            <input type="hidden" name="titulo" value="{{ r.titulo }}">
+            <input type="hidden" name="duracion" value="{{ r.duracion }}">
+
+            <div class="rutina-box" style="margin-bottom: 30px;">
+
+                <h3>{{ r.titulo }}</h3>
+
+                {% if r.imagen %}
+                    <img src="{{ url_for('static', filename='img/ejercicios/' ~ r.imagen) }}"
+                        alt="{{ r.titulo }}"
+                        class="rutina-img"
+                        style="max-width: 300px; display:block; margin: 10px 0;">
+                {% endif %}
+
+                <p><strong>Descripción:</strong> {{ r.descripcion }}</p>
+                <p><strong>Duración:</strong> {{ r.duracion }}</p>
+
+                <!-- PROGRESO -->
+                <div class="progreso-barra">
+                    <div class="progreso-barra-inner" id="barra-progreso-{{ idx }}"></div>
+                </div>
+                <!-- FIN PROGRESO -->
+
+                <p><strong>Pasos:</strong></p>
+
+                <ul id="lista-pasos-{{ idx }}">
+                    {% for paso in r.pasos %}
+                    <li class="paso-item" style="margin-bottom: 10px;">
+                        <strong>{{ paso.nombre }}</strong>
+                        {% if paso.detalle %}: {{ paso.detalle }}{% endif %}
+                        
+                        {% if paso.gif %}
+                        <br>
+                        <img src="{{ url_for('static', filename='img/ejercicios/' ~ paso.gif) }}"
+                            alt="{{ paso.nombre }}"
+                            style="max-width: 200px; margin-top: 5px;">
+                        {% endif %}
+                        <br>
+
+                        <!-- PROGRESO BOTÓN -->
+                        <button type="button" onclick="completarPaso('{{ idx }}', this)" class="btn-paso">
+                            Marcar como completado
+                        </button>
+                    </li>
+                    {% endfor %}
+                </ul>
+
+                <!-- Peso opcional -->
+                <div style="margin-top: 10px;">
+                    <label>Peso actual (opcional):</label>
+                    <input type="number" name="peso" min="1" max="400" step="1" />
+                </div>
+
+                <!-- GUARDAR RUTINA -->
+                <button type="submit" style="margin-top: 10px;">
+                    Finalizar esta rutina y guardar progreso
+                </button>
+
+            </div>
+        </form>
+    {% endfor %}
+
+{% endif %}
+
+<a href="{{ url_for('encuesta') }}">Volver a la encuesta</a>
+
+<!-- PROGRESO JS -->
+<script>
+function completarPaso(idRutina, btn) {
+    const item = btn.closest(".paso-item");
+    item.classList.add("paso-completado");
+    btn.disabled = true;
+
+    actualizarProgreso(idRutina);
+}
+
+function actualizarProgreso(idRutina) {
+    const pasos = document.querySelectorAll("#lista-pasos-" + idRutina + " .paso-item");
+    const completados = document.querySelectorAll("#lista-pasos-" + idRutina + " .paso-completado");
+
+    if (pasos.length === 0) return;
+
+    const porcentaje = (completados.length / pasos.length) * 100;
+    document.getElementById("barra-progreso-" + idRutina).style.width = porcentaje + "%";
+}
+</script>
+<!-- FIN PROGRESO JS -->
+
+{% endblock %}
